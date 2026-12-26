@@ -92,21 +92,44 @@ globalThis.writerDecks=function({ui,cardAction,articleIndex,switchDraft,msg,list
       div.append(button('連載を変更',()=>cardAction(row,'move')),trash);
     }
   }
-  function draw(){
+function draw(){
     clearPreviews();panel.replaceChildren();
     const groups=[...new Set(rows.map(r=>r.group))].filter(g=>g!=='未分類').sort((a,b)=>a.localeCompare(b,'ja'));
-    const label=make('label','媒体・連載　'),select=make('select');
-    select.style.maxWidth='min(240px,55vw)';
-    select.add(new Option('すべて','all'));
-    for(const g of [...groups,'未分類'])select.add(new Option(g,'group:'+g));
-    select.add(new Option('くずかご','trash'));
-    select.value=filterValue;
-    if(select.selectedIndex<0)select.value=filterValue='all';
-    select.onchange=()=>{filterValue=select.value;draw();panel.scrollTop=0;};
-    label.append(select);
+
+    const options=[
+      {value:'all',label:'すべて'},
+      ...[...groups,'未分類'].map(g=>({value:'group:'+g,label:g})),
+      {value:'trash',label:'くずかご'}
+    ];
+    if(!options.some(o=>o.value===filterValue))filterValue='all';
+
+    const bar=make('div');
+    bar.style.display='inline-flex';
+    bar.style.flexWrap='wrap';
+    bar.style.gap='4px';
+    bar.style.alignItems='center';
+
+    const caption=make('span','媒体・連載 ');
+    caption.style.fontSize='12px';
+    bar.append(caption);
+
+    for(const opt of options){
+      const btn=button(opt.label,()=>{
+        filterValue=opt.value;
+        draw();
+        panel.scrollTop=0;
+      });
+      const active=filterValue===opt.value;
+      btn.setAttribute('aria-pressed',active?'true':'false');
+      btn.style.fontWeight=active?'700':'400';
+      btn.style.opacity=active?'1':'0.75';
+      bar.append(btn);
+    }
+
     const trash=filterValue==='trash';
     const recent=section(trash?'くずかご（'+rows.filter(r=>r.trashedAt).length+'件）':'最近'+prefs.recentDays+'日'),work=section('作業中'),saved=pins(),now=Date.now();
-    recent.head.append(label);if(!trash)recent.head.append(periodSelect());
+    recent.head.append(bar);if(!trash)recent.head.append(periodSelect());
+
     const byId=new Map(rows.map(r=>[r.id,r]));
     const activity=r=>Math.max(r.recent||0,r.updated||0,r.created||0);
     const latest=trash?rows.filter(r=>r.trashedAt).sort((a,b)=>b.trashedAt-a.trashedAt):rows.filter(r=>!r.trashedAt&&(filterValue==="all"||filterValue==="group:"+r.group)&&activity(r)>=now-prefs.recentDays*86400000).sort((a,b)=>activity(b)-activity(a));
